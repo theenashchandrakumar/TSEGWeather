@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iskandar Puteri Weather Station</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            midnight: '#081020',
+            card: '#101d35',
+            borderSubtle: '#223556',
+            tempOrange: '#fd8b20',
+            humCyan: '#00e5ff',
+            rainSky: '#38bdf8',
+            pressViolet: '#a78bfa',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #081020;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Subtle custom scrollbar for log table */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #081020;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #223556;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334e7d;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-midnight text-slate-100 antialiased selection:bg-rainSky/30 selection:text-white">
+
+  <!-- Main Container -->
+  <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 space-y-5">
+
+    <!-- Header -->
+    <header class="bg-card border border-borderSubtle rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/20">
+      <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <!-- Brand & Status -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-midnight border border-borderSubtle text-rainSky">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+              Iskandar Puteri Weather Station
+            </h1>
+            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-400">
+              <span id="statusBadge" class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/20">
+                <span id="statusDot" class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="statusText">Demo Mode</span>
+              </span>
+              <span id="lastUpdated" class="text-slate-400">Updated: --</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Header Controls -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Auto Refresh Toggle -->
+          <button
+            id="autoRefreshBtn"
+            type="button"
+            onclick="toggleAutoRefresh()"
+            class="inline-flex items-center gap-2 rounded-xl border border-borderSubtle bg-midnight px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition"
+            title="Toggle automatic refresh every 60 seconds"
+          >
+            <span id="autoRefreshDot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span>Auto: <strong id="autoRefreshLabel" class="text-white">ON (60s)</strong></span>
+          </button>
+
+          <!-- Refresh Button -->
+          <button
+            id="refreshBtn"
+            type="button"
+            onclick="fetchWeatherData(true)"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-borderSubtle bg-midnight px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-200 hover:border-rainSky/50 hover:text-white transition"
+          >
+            <svg id="refreshIcon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-rainSky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+
+          <!-- Supabase Settings Button -->
+          <button
+            type="button"
+            onclick="openSettingsModal()"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-rainSky/15 border border-rainSky/30 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rainSky hover:bg-rainSky/25 transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Supabase</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Alert / Feedback Banner -->
+      <div id="alertBanner" class="hidden mt-3 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2">
+        <span id="alertMessage"></span>
+        <button type="button" onclick="hideAlert()" class="text-current opacity-70 hover:opacity-100 font-bold">&times;</button>
+      </div>
+    </header>
+
+    <!-- Live Hero KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+      <!-- Temperature Card -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wider uppercase text-tempOrange">Temperature</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-tempOrange" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 14.76V3.5a2.5 2.5 0 00-5 0v11.26a4.5 4.5 0 105 0z" />
+          </svg>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiTemp" class="text-4xl font-extrabold tracking-tight text-white">--.-</span>
+          <span class="text-lg font-semibold text-tempOrange">&deg;C</span>
+        </div>
+        <p id="kpiTempDesc" class="mt-2 text-xs font-medium text-slate-400">Checking conditions...</p>
+      </div>
+
+      <!-- Humidity Card -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wider uppercase text-humCyan">Humidity</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-humCyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z" />
+          </svg>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiHum" class="text-4xl font-extrabold tracking-tight text-white">--</span>
+          <span class="text-lg font-semibold text-humCyan">%</span>
+        </div>
+        <div class="mt-3 w-full h-2 rounded-full bg-midnight overflow-hidden border border-borderSubtle/60">
+          <div id="humProgressBar" class="h-full rounded-full bg-humCyan transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Barometric Pressure Card -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wider uppercase text-pressViolet">Sea-Level Pressure</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-pressViolet" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l4-4" />
+          </svg>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiPress" class="text-4xl font-extrabold tracking-tight text-white">----.-</span>
+          <span class="text-sm font-semibold text-pressViolet">hPa</span>
+        </div>
+        <p id="kpiPressTrend" class="mt-2 text-xs font-medium text-slate-400">Trend: --</p>
+      </div>
+
+      <!-- Rain Wetness Card -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wider uppercase text-rainSky">Rain Wetness</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-rainSky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 19l-1 3m5-3l-1 3m5-3l-1 3" />
+          </svg>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiRain" class="text-4xl font-extrabold tracking-tight text-white">--</span>
+            <span class="text-lg font-semibold text-rainSky">%</span>
+          </div>
+          <span id="kpiRainIntensity" class="rounded-lg bg-midnight border border-borderSubtle px-2.5 py-1 text-xs font-semibold text-rainSky">
+            Dry
+          </span>
+        </div>
+        <div class="mt-3 w-full h-2 rounded-full bg-midnight overflow-hidden border border-borderSubtle/60">
+          <div id="rainProgressBar" class="h-full rounded-full bg-rainSky transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Secondary Forecast Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+      <!-- Rain Probability -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold tracking-wider uppercase text-slate-400">Rain Probability</span>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="secRainProb" class="text-3xl font-bold text-white">--%</span>
+            <span id="secRiskBadge" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border">
+              --
+            </span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-400">Based on pressure, dew point &amp; sensor pad</p>
+        </div>
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-midnight border border-borderSubtle text-rainSky">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Zambretti Forecast -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold tracking-wider uppercase text-pressViolet">Zambretti Forecast</span>
+          <div id="secForecast" class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-white">
+            --
+          </div>
+          <p class="mt-1.5 text-xs text-slate-400">3-hour barometric algorithm</p>
+        </div>
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-midnight border border-borderSubtle text-pressViolet">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Daily Rain Duration -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-5 shadow-md shadow-black/20 flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold tracking-wider uppercase text-rainSky">Daily Rain Duration</span>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="secRainDuration" class="text-3xl font-bold text-white">--</span>
+            <span class="text-sm font-medium text-slate-400">minutes</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-400">Cumulative wet pad time today</p>
+        </div>
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-midnight border border-borderSubtle text-rainSky">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Dual-Axis Trend Chart -->
+    <section class="bg-card border border-borderSubtle rounded-2xl p-4 sm:p-6 shadow-md shadow-black/20">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white">Temperature &amp; Pressure Trend</h2>
+          <p class="text-xs text-slate-400">Dual-axis comparison of recent hourly readings</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-tempOrange">
+            <span class="h-2.5 w-2.5 rounded-full bg-tempOrange"></span>
+            Temp (&deg;C)
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-pressViolet">
+            <span class="h-2.5 w-2.5 rounded-full bg-pressViolet"></span>
+            Pressure (hPa)
+          </span>
+        </div>
+      </div>
+
+      <div class="relative h-64 sm:h-80 w-full">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Hourly Data Log Table -->
+    <section class="bg-card border border-borderSubtle rounded-2xl shadow-md shadow-black/20 overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-4 sm:px-6 border-b border-borderSubtle">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white">Hourly Data Logs</h2>
+          <p class="text-xs text-slate-400">Latest 48 records from <code class="text-rainSky">weather_logs</code></p>
+        </div>
+        <span id="recordCount" class="rounded-full bg-midnight border border-borderSubtle px-3 py-1 text-xs font-medium text-slate-300">
+          0 rows
+        </span>
+      </div>
+
+      <div class="overflow-x-auto max-h-96 overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="sticky top-0 bg-midnight/95 backdrop-blur border-b border-borderSubtle text-slate-400 uppercase text-[11px] tracking-wider">
+            <tr>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap">Timestamp</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap text-tempOrange">Temp (&deg;C)</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap text-humCyan">Humidity (%)</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap text-pressViolet">Pressure (hPa)</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap text-rainSky">Rain (%)</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap">Duration</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap">Rain Prob (%)</th>
+              <th class="px-4 py-3 font-semibold whitespace-nowrap">Zambretti Forecast</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody" class="divide-y divide-borderSubtle/60">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      Iskandar Puteri Weather Station &bull; Powered by ESP8266, DHT22, BMP180 &amp; Supabase
+    </footer>
+  </div>
+
+  <!-- Supabase Connection Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-card border border-borderSubtle p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">Supabase Settings</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+
+      <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+        Enter your Supabase <strong class="text-slate-200">Project URL</strong> and <strong class="text-slate-200">Anon Public Key</strong> to stream live data from your <code class="text-rainSky">weather_logs</code> table. Keys are saved only in your browser's <code class="text-slate-300">localStorage</code>.
+      </p>
+
+      <div class="space-y-4">
+        <!-- Demo Mode Toggle -->
+        <label class="flex items-center justify-between rounded-xl bg-midnight border border-borderSubtle p-3 cursor-pointer">
+          <div>
+            <span class="block text-sm font-semibold text-white">Demo Mode</span>
+            <span class="block text-xs text-slate-400">Display realistic sample weather data</span>
+          </div>
+          <input id="demoModeCheckbox" type="checkbox" class="h-5 w-5 accent-rainSky rounded cursor-pointer" />
+        </label>
+
+        <!-- Supabase Project URL -->
+        <div>
+          <label for="supabaseUrlInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Project URL
+          </label>
+          <input
+            id="supabaseUrlInput"
+            type="url"
+            placeholder="https://xyzcompany.supabase.co"
+            class="w-full rounded-xl bg-midnight border border-borderSubtle px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-rainSky focus:outline-none focus:ring-1 focus:ring-rainSky"
+          />
+        </div>
+
+        <!-- Supabase Anon Key -->
+        <div>
+          <label for="supabaseKeyInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Anon Public Key
+          </label>
+          <textarea
+            id="supabaseKeyInput"
+            rows="3"
+            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            class="w-full rounded-xl bg-midnight border border-borderSubtle px-3.5 py-2.5 text-xs font-mono text-white placeholder-slate-500 focus:border-rainSky focus:outline-none focus:ring-1 focus:ring-rainSky"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          onclick="closeSettingsModal()"
+          class="rounded-xl border border-borderSubtle bg-midnight px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onclick="saveSettings()"
+          class="rounded-xl bg-rainSky px-4 py-2 text-sm font-semibold text-midnight hover:bg-sky-300 transition"
+        >
+          Save &amp; Connect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    // LocalStorage Keys
+    const STORAGE_URL_KEY  = 'ipws_supabase_url';
+    const STORAGE_ANON_KEY = 'ipws_supabase_anon_key';
+    const STORAGE_DEMO_KEY = 'ipws_demo_mode';
+
+    let trendChartInstance = null;
+    let autoRefreshEnabled = true;
+    let autoRefreshTimer   = null;
+
+    // Generate 24 hours of realistic Iskandar Puteri mock data
+    function generateMockData() {
+      const records = [];
+      const now = new Date();
+      let basePressure = 1011.6;
+      let rainDuration = 0;
+
+      for (let i = 23; i >= 0; i--) {
+        const ts = new Date(now.getTime() - i * 60 * 60 * 1000);
+        const hour = ts.getHours();
+
+        // Diurnal tropical temperature curve (25°C night -> 33°C afternoon)
+        const tempWave = Math.sin(((hour - 8) / 24) * 2 * Math.PI);
+        const temp = Number((29.0 + tempWave * 3.8 + (Math.random() - 0.5) * 0.6).toFixed(1));
+
+        // Humidity inverse to temperature
+        const hum = Math.round(Math.min(96, Math.max(58, 78 - tempWave * 16 + (Math.random() - 0.5) * 4)));
+
+        // Gentle semi-diurnal barometric drift
+        basePressure += (Math.random() - 0.48) * 0.55;
+        const press = Number(Math.max(1004.5, Math.min(1016.5, basePressure)).toFixed(1));
+
+        // Simulate occasional tropical afternoon shower
+        let rainPercent = 0;
+        if (hour >= 14 && hour <= 16 && Math.random() > 0.35) {
+          rainPercent = Math.round(30 + Math.random() * 60);
+          rainDuration += Math.round(12 + Math.random() * 20);
+        } else {
+          rainPercent = Math.random() > 0.8 ? Math.round(Math.random() * 15) : 0;
+        }
+
+        let rainProb = 15;
+        let forecast = 'SETTLED FINE';
+        if (rainPercent > 20) {
+          rainProb = 100;
+          forecast = 'RAINING NOW';
+        } else if (press < 1008.5 || hum > 88) {
+          rainProb = 72;
+          forecast = 'RAIN AT TIMES';
+        } else if (press < 1010.5 || hum > 82) {
+          rainProb = 48;
+          forecast = 'FAIR, RAIN LATER';
+        } else {
+          rainProb = 18;
+          forecast = 'FINE WEATHER';
+        }
+
+        records.push({
+          created_at: ts.toISOString(),
+          temperature: temp,
+          humidity: hum,
+          pressure_hpa: press,
+          rain_percent: rainPercent,
+          rain_duration_min: rainDuration,
+          rain_prob: rainProb,
+          forecast: forecast,
+        });
+      }
+
+      // Return newest first (matching Supabase order=created_at.desc)
+      return records.reverse();
+    }
+
+    // Read settings from localStorage
+    function getSettings() {
+      const url = (localStorage.getItem(STORAGE_URL_KEY) || '').trim().replace(/\/+$/, '');
+      const key = (localStorage.getItem(STORAGE_ANON_KEY) || '').trim();
+      const storedDemo = localStorage.getItem(STORAGE_DEMO_KEY);
+      const demoMode = storedDemo === null ? true : storedDemo === 'true';
+      return { url, key, demoMode };
+    }
+
+    function openSettingsModal() {
+      const { url, key, demoMode } = getSettings();
+      document.getElementById('supabaseUrlInput').value = url;
+      document.getElementById('supabaseKeyInput').value = key;
+      document.getElementById('demoModeCheckbox').checked = demoMode;
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSettings() {
+      const url = document.getElementById('supabaseUrlInput').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('supabaseKeyInput').value.trim();
+      const demoMode = document.getElementById('demoModeCheckbox').checked;
+
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      localStorage.setItem(STORAGE_ANON_KEY, key);
+      localStorage.setItem(STORAGE_DEMO_KEY, String(demoMode));
+
+      closeSettingsModal();
+      fetchWeatherData(true);
+    }
+
+    function showAlert(message, type = 'info') {
+      const banner = document.getElementById('alertBanner');
+      const msgEl  = document.getElementById('alertMessage');
+      msgEl.textContent = message;
+
+      banner.className = 'mt-3 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2 ';
+      if (type === 'error') {
+        banner.className += 'bg-rose-500/10 border-rose-500/30 text-rose-300';
+      } else if (type === 'success') {
+        banner.className += 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+      } else {
+        banner.className += 'bg-rainSky/10 border-rainSky/30 text-rainSky';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBanner').classList.add('hidden');
+    }
+
+    function updateStatusBadge(isLive) {
+      const badge = document.getElementById('statusBadge');
+      const dot   = document.getElementById('statusDot');
+      const text  = document.getElementById('statusText');
+
+      if (isLive) {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/20';
+        dot.className   = 'h-2 w-2 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'Live Supabase';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/20';
+        dot.className   = 'h-2 w-2 rounded-full bg-amber-400 animate-pulse';
+        text.textContent = 'Demo Mode';
+      }
+    }
+
+    function getRainIntensity(percent) {
+      if (percent > 70) return 'Heavy';
+      if (percent > 45) return 'Moderate';
+      if (percent > 20) return 'Drizzle';
+      return 'Dry';
+    }
+
+    function getRiskBadge(prob, rainPercent) {
+      if (rainPercent > 20 || prob >= 100) {
+        return { label: 'RAINING!', cls: 'bg-rainSky/20 text-rainSky border-rainSky/40' };
+      }
+      if (prob >= 70) {
+        return { label: 'LIKELY', cls: 'bg-rose-500/15 text-rose-400 border-rose-500/30' };
+      }
+      if (prob >= 45) {
+        return { label: 'POSSIBLE', cls: 'bg-tempOrange/15 text-tempOrange border-tempOrange/30' };
+      }
+      return { label: 'LOW RISK', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
+    }
+
+    function formatTimestamp(isoString) {
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return isoString;
+      return d.toLocaleString('en-MY', {
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+
+    function formatChartLabel(isoString) {
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString('en-MY', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+
+    // Fetch live Supabase data or fallback to Demo Mode
+    async function fetchWeatherData(manual = false) {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+
+      const { url, key, demoMode } = getSettings();
+
+      try {
+        if (demoMode || !url || !key) {
+          const mockRecords = generateMockData();
+          updateStatusBadge(false);
+          renderDashboard(mockRecords);
+          if (manual && !demoMode && (!url || !key)) {
+            showAlert('Missing Supabase URL or Anon Key. Showing Demo Mode data.', 'info');
+          } else if (manual) {
+            hideAlert();
+          }
+          return;
+        }
+
+        const endpoint = `${url}/rest/v1/weather_logs?select=*&order=created_at.desc&limit=48`;
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            Accept: 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} — Check your Supabase URL, Anon Key, and SELECT policy.`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          updateStatusBadge(true);
+          showAlert('Connected to Supabase, but weather_logs table has 0 rows yet.', 'info');
+          renderDashboard([]);
+          return;
+        }
+
+        updateStatusBadge(true);
+        hideAlert();
+        renderDashboard(data);
+        if (manual) {
+          showAlert(`Synced ${data.length} records from Supabase.`, 'success');
+        }
+      } catch (err) {
+        updateStatusBadge(false);
+        showAlert(`Connection failed: ${err.message} — Showing Demo Mode fallback.`, 'error');
+        renderDashboard(generateMockData());
+      } finally {
+        setTimeout(() => icon.classList.remove('animate-spin'), 400);
+      }
+    }
+
+    function renderDashboard(records) {
+      document.getElementById('lastUpdated').textContent =
+        'Updated: ' + new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('recordCount').textContent = `${records.length} rows`;
+
+      if (records.length === 0) return;
+
+      const latest = records[0];
+      const temp   = Number(latest.temperature ?? 0);
+      const hum    = Math.round(Number(latest.humidity ?? 0));
+      const press  = Number(latest.pressure_hpa ?? 1013.2);
+      const rain   = Math.round(Number(latest.rain_percent ?? 0));
+      const dur    = Math.round(Number(latest.rain_duration_min ?? 0));
+      const prob   = Math.round(Number(latest.rain_prob ?? 0));
+      const fc     = latest.forecast || 'SETTLED';
+
+      // KPI Cards
+      document.getElementById('kpiTemp').textContent = temp.toFixed(1);
+      document.getElementById('kpiTempDesc').textContent =
+        temp > 31.0 ? 'Hot & Humid' : temp > 26.0 ? 'Warm & Comfortable' : 'Cool';
+
+      document.getElementById('kpiHum').textContent = hum;
+      document.getElementById('humProgressBar').style.width = `${Math.min(100, Math.max(0, hum))}%`;
+
+      document.getElementById('kpiPress').textContent = press.toFixed(1);
+      if (records.length >= 2) {
+        const compareIdx = Math.min(records.length - 1, 3);
+        const delta = press - Number(records[compareIdx].pressure_hpa ?? press);
+        const sign = delta >= 0 ? '+' : '';
+        document.getElementById('kpiPressTrend').textContent =
+          `Recent Δ: ${sign}${delta.toFixed(2)} hPa (${compareIdx + 1}-sample span)`;
+      } else {
+        document.getElementById('kpiPressTrend').textContent = 'Trend: Steady';
+      }
+
+      document.getElementById('kpiRain').textContent = rain;
+      document.getElementById('kpiRainIntensity').textContent = getRainIntensity(rain);
+      document.getElementById('rainProgressBar').style.width = `${Math.min(100, Math.max(0, rain))}%`;
+
+      // Secondary Forecast Cards
+      document.getElementById('secRainProb').textContent = `${prob}%`;
+      const risk = getRiskBadge(prob, rain);
+      const badgeEl = document.getElementById('secRiskBadge');
+      badgeEl.textContent = risk.label;
+      badgeEl.className = `inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border ${risk.cls}`;
+
+      document.getElementById('secForecast').textContent = fc;
+      document.getElementById('secRainDuration').textContent = dur;
+
+      // Chart (chronological order: oldest -> newest)
+      renderTrendChart([...records].reverse());
+
+      // Table (newest first)
+      renderLogsTable(records);
+    }
+
+    function renderTrendChart(chronologicalRecords) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      const labels    = chronologicalRecords.map(r => formatChartLabel(r.created_at));
+      const tempData  = chronologicalRecords.map(r => Number(r.temperature ?? 0));
+      const pressData = chronologicalRecords.map(r => Number(r.pressure_hpa ?? 1013.2));
+
+      if (trendChartInstance) {
+        trendChartInstance.destroy();
+      }
+
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Temperature (°C)',
+              data: tempData,
+              borderColor: '#fd8b20',
+              backgroundColor: 'rgba(253, 139, 32, 0.12)',
+              borderWidth: 2.5,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#fd8b20',
+              tension: 0.35,
+              fill: true,
+              yAxisID: 'yTemp',
+            },
+            {
+              label: 'Pressure (hPa)',
+              data: pressData,
+              borderColor: '#a78bfa',
+              backgroundColor: 'rgba(167, 139, 250, 0.06)',
+              borderWidth: 2.5,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#a78bfa',
+              tension: 0.35,
+              fill: false,
+              yAxisID: 'yPress',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+            tooltip: {
+              backgroundColor: '#081020',
+              borderColor: '#223556',
+              borderWidth: 1,
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              padding: 10,
+              cornerRadius: 10,
+            },
+          },
+          scales: {
+            x: {
+              grid: {
+                color: 'rgba(34, 53, 86, 0.45)',
+              },
+              ticks: {
+                color: '#94a3b8',
+                maxTicksLimit: 8,
+                font: { size: 11 },
+              },
+            },
+            yTemp: {
+              type: 'linear',
+              position: 'left',
+              grid: {
+                color: 'rgba(34, 53, 86, 0.45)',
+              },
+              ticks: {
+                color: '#fd8b20',
+                font: { size: 11, weight: '600' },
+                callback: v => `${v}°C`,
+              },
+            },
+            yPress: {
+              type: 'linear',
+              position: 'right',
+              grid: {
+                drawOnChartArea: false,
+              },
+              ticks: {
+                color: '#a78bfa',
+                font: { size: 11, weight: '600' },
+                callback: v => `${v}`,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderLogsTable(records) {
+      const tbody = document.getElementById('logsTableBody');
+      tbody.innerHTML = records.map(r => {
+        const rainPct = Math.round(Number(r.rain_percent ?? 0));
+        const probPct = Math.round(Number(r.rain_prob ?? 0));
+        const risk = getRiskBadge(probPct, rainPct);
+        return `
+          <tr class="hover:bg-midnight/60 transition-colors">
+            <td class="px-4 py-3 text-slate-300 whitespace-nowrap">${formatTimestamp(r.created_at)}</td>
+            <td class="px-4 py-3 font-semibold text-tempOrange whitespace-nowrap">${Number(r.temperature ?? 0).toFixed(1)}°C</td>
+            <td class="px-4 py-3 font-semibold text-humCyan whitespace-nowrap">${Math.round(Number(r.humidity ?? 0))}%</td>
+            <td class="px-4 py-3 font-semibold text-pressViolet whitespace-nowrap">${Number(r.pressure_hpa ?? 0).toFixed(1)} hPa</td>
+            <td class="px-4 py-3 text-rainSky whitespace-nowrap">${rainPct}% <span class="text-slate-400 text-[11px]">(${getRainIntensity(rainPct)})</span></td>
+            <td class="px-4 py-3 text-slate-300 whitespace-nowrap">${Math.round(Number(r.rain_duration_min ?? 0))} min</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold border ${risk.cls}">
+                ${probPct}%
+              </span>
+            </td>
+            <td class="px-4 py-3 text-slate-200 font-medium whitespace-nowrap">${r.forecast || '--'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleAutoRefresh() {
+      autoRefreshEnabled = !autoRefreshEnabled;
+      const dot   = document.getElementById('autoRefreshDot');
+      const label = document.getElementById('autoRefreshLabel');
+
+      if (autoRefreshEnabled) {
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        label.textContent = 'ON (60s)';
+        startAutoRefreshTimer();
+      } else {
+        dot.className = 'h-2 w-2 rounded-full bg-slate-500';
+        label.textContent = 'OFF';
+        if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      }
+    }
+
+    function startAutoRefreshTimer() {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      autoRefreshTimer = setInterval(() => {
+        if (autoRefreshEnabled) fetchWeatherData(false);
+      }, 60000);
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchWeatherData(false);
+      startAutoRefreshTimer();
+    });
+  </script>
+</body>
+</html>
